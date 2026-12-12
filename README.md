@@ -34,3 +34,8 @@ Baseline accuracy (always predict Placed) is 0.5446. The model is only slightly 
 - `salary_package_lpa` is excluded because it leaks the answer (0 for every Not Placed student).
 - Gender, branch and college tier are not used, to avoid an unfair prediction.
 - Reports are in `reports/`.
+
+
+
+# Live app:
+https://placementprediction-zgwcvxnwexjoxfyxmxqmxl.streamlit.app/

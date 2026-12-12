@@ -39,3 +39,5 @@ Baseline accuracy (always predict Placed) is 0.5446. The model is only slightly 
 
 # Live app:
 https://placementprediction-zgwcvxnwexjoxfyxmxqmxl.streamlit.app/
+
+https://placement-prediction-5cb5.netlify.app/

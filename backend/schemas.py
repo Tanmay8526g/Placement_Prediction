@@ -32,7 +32,7 @@ class PredictionInput(BaseModel):
     communication_skill_score: float = Field(ge=0, le=100)
     mock_interview_score: float = Field(ge=0, le=100)
     attendance_percentage: float = Field(ge=0, le=100)
-    backlogs: int = Field(ge=0, le=20)
+    backlogs: int = Field(ge=0, le=6)
 
 class PredictionResponse(BaseModel):
     id: int

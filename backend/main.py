@@ -75,13 +75,21 @@ def create_prediction(data: PredictionInput, db: Session = Depends(get_db)):
         result = predict_student(values)
     except FileNotFoundError as exc:
         raise HTTPException(503, "Model artifact is not available") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     prediction = Prediction(probability=result.probability, label=result.label, model_version=result.model_version, input_snapshot=values)
     db.add(prediction); db.commit(); db.refresh(prediction)
     return prediction
 
 @app.post("/api/me/predict", response_model=PredictionResponse)
 def create_saved_prediction(data: PredictionInput, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    values = data.model_dump(); result = predict_student(values)
+    values = data.model_dump()
+    try:
+        result = predict_student(values)
+    except FileNotFoundError as exc:
+        raise HTTPException(503, "Model artifact is not available") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     profile = db.scalar(select(StudentProfile).where(StudentProfile.user_id == user.id))
     if profile:
         for key, value in values.items(): setattr(profile, key, value)

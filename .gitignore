@@ -5,3 +5,5 @@ data/raw/*.csv
 data/processed/*.csv
 placewise.db
 .env
+node_modules/
+*.pyc

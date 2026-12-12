@@ -10,7 +10,11 @@ apiForm.addEventListener('submit', async (event) => {
   const payload = { cgpa: Number(raw.cgpa), internships_count: Number(raw.internships), projects_count: Number(raw.projects), certifications_count: Number(raw.certifications), coding_skill_score: Number(raw.coding), aptitude_score: Number(raw.aptitude), communication_skill_score: Number(raw.communication), mock_interview_score: Number(raw.mock), attendance_percentage: Number(raw.attendance), backlogs: Number(raw.backlogs) };
   button.disabled = true; button.textContent = 'Calculating…';
   try {
-    const response = await fetch(`${PLACEWISE_API}/api/predict`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const token = localStorage.getItem('placewise_token');
+    const headers = { 'Content-Type': 'application/json' };
+    const endpoint = token ? '/api/me/predict' : '/api/predict';
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(`${PLACEWISE_API}${endpoint}`, { method: 'POST', headers, body: JSON.stringify(payload) });
     if (!response.ok) throw new Error('Backend unavailable');
     const result = await response.json();
     const probability = Math.round(Number(result.probability) * 100);

@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from src.predict import predict
+from src.predict import predict_student as run_prediction
 
 @dataclass(frozen=True)
 class PredictionResult:
@@ -8,5 +8,6 @@ class PredictionResult:
     model_version: str = "best_model.joblib"
 
 def predict_student(values: dict) -> PredictionResult:
-    probability, label = predict(values)
-    return PredictionResult(probability=probability, label=label)
+    label, probability = run_prediction(values)
+    normalized_label = "Placed" if label == "Likely Placed" else "Not Placed"
+    return PredictionResult(probability=probability, label=normalized_label)

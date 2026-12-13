@@ -76,9 +76,9 @@ def page_home():
     )
     if not (BASE / "models" / "best_model.joblib").is_file():
         st.warning(
-            "Predictions are unavailable because a compatible model artifact "
-            "has not been provisioned. The public repository does not include "
-            "a model."
+            "Predictions are unavailable because the compatible model artifact "
+            "is missing from this deployment. Verify that "
+            "models/best_model.joblib is present in the deployed revision."
         )
 
 
@@ -123,9 +123,9 @@ def page_predict():
             label, probability = predict_student(student, model=artifact)
         except FileNotFoundError:
             st.error(
-                "Prediction is unavailable: a compatible model artifact has "
-                "not been provisioned. Training requires an approved local "
-                "dataset; no model is included in this repository."
+                "Prediction is unavailable because the compatible model "
+                "artifact is missing from this deployment. Verify that "
+                "models/best_model.joblib is present in the deployed revision."
             )
             return
         except ValueError as exc:

@@ -18,10 +18,11 @@ python -m streamlit run app.py
 Open the local URL printed by Streamlit, usually
 `http://localhost:8501`.
 
-The interface can start without a model. **Predictions are unavailable from a
-fresh clone** because `models/best_model.joblib` is excluded from the public
-repository. Prediction requires a separately provisioned, compatible model
-artifact. Do not load an artifact from an untrusted source.
+The interface can start without a model, but predictions require the compatible
+`models/best_model.joblib` artifact included in this repository. The model was
+trained on data whose provenance and reuse rights have not been independently
+verified; its availability does not validate its predictions. Do not load
+joblib artifacts from untrusted sources.
 
 ## Dataset and model workflow
 
@@ -57,9 +58,9 @@ before training or redistribution. A separately supplied set of split CSVs
 has contradictory labels and feature overlap; its integrity checks reject it
 for training. See [data/README.md](data/README.md).
 
-The saved model is not included in the public repository. Historical evaluation
-files and model-derived figures are also excluded. No replacement model or
-current evaluation is claimed.
+The existing model artifact is included for prototype inference. Historical
+evaluation files and model-derived figures are excluded, and no new evaluation
+is claimed.
 
 ## Project structure
 
@@ -96,7 +97,7 @@ notebook file is preserved on disk.
 The following are historical results from the previous project run on the
 local 100,000-record copy of unverified provenance. They have not been
 independently reproduced from the public repository, which excludes the
-dataset, model, and metric files.
+dataset and evaluation files.
 
 | Metric | Historical value |
 |---|---:|
@@ -127,11 +128,11 @@ institution, or placement cycle.
   establish fairness.
 - The local dataset's source, identity, and collection process have not been
   independently verified; its reuse and redistribution rights are unknown.
-- Dataset files, model artifacts, local databases, secrets, and row-level
-  conflict reports are excluded from Git.
-- Predictions, when a compatible model is provisioned, should only support
-  preparation and human review. They must not be used to screen, rank, or deny
-  a person opportunities.
+- The existing model artifact is included for the demo, but its training data's
+  provenance and reuse rights are unverified. Dataset files, local databases,
+  secrets, and row-level conflict reports remain excluded from Git.
+- Predictions should only support preparation and human review. They must not
+  be used to screen, rank, or deny a person opportunities.
 
 PlaceWise is an educational prototype, not a validated real-world placement
 assessment system. It cannot guarantee employment or placement.

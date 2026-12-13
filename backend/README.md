@@ -29,13 +29,10 @@ persistent PostgreSQL connection string for deployment.
 - `GET /api/me/predictions`
 - `GET /api/admin/summary` for the configured admin account
 
-The prediction service expects a trusted, locally provisioned
-`models/best_model.joblib` and the ten fields defined in `src/features.py`.
-The existing model was trained from data whose provenance and licence are
-unverified. It is retained locally but excluded from the next public repository
-snapshot; the current local model must not be treated as validated for real
-placement decisions. Provision an artifact trained from a verified, permitted
-dataset through the deployment's approved process.
+The prediction service expects `models/best_model.joblib` and the ten fields
+defined in `src/features.py`. The existing model is included in the repository
+for prototype inference, but was trained from data whose provenance and licence
+are unverified. Do not treat it as validated for real placement decisions.
 Until probability calibration is validated on an
 independent, representative cohort, the endpoint returns the predicted label
 without persisting an unsupported probability or creating a prediction-history

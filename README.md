@@ -139,10 +139,7 @@ assessment system. It cannot guarantee employment or placement.
 
 ## Live Streamlit app
 
-The project README in Git history contains the following existing deployment
-URL:
-
-[Open PlaceWise on Streamlit](https://placementprediction-zgwcvxnwejoxfyxmxqmxnl.streamlit.app/)
+https://placementprediction-zgwcvxnwexjoxfyxmxqmxl.streamlit.app/
 
 The deployment may not reflect this repository snapshot. Its availability
 does not validate the dataset, model, or predictions.

@@ -32,6 +32,14 @@ reports/final_metrics.csv
 reports/model_comparison.csv
 reports/classification_report.csv
 reports/figures/*.png
+!reports/figures/01_target_distribution.png
+!reports/figures/02_histograms.png
+!reports/figures/03_placement_rate_groups.png
+!reports/figures/04_correlation_with_target.png
+!reports/figures/06_confusion_matrix.png
+!reports/figures/07_roc_curve.png
+!reports/figures/08_feature_importance.png
+!reports/figures/11_calibration_curve.png
 notebooks/04_extra_models.ipynb
 notebooks/03_modelling.ipynb
 screenshots/

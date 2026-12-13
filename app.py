@@ -2,64 +2,51 @@
 
 from pathlib import Path
 
-import joblib
 import pandas as pd
 import streamlit as st
 
-BASE = Path(__file__).parent
-MODEL_PATH = BASE / "models" / "best_model.joblib"
-FIG_DIR = BASE / "reports" / "figures"
+from src.predict import explain, predict_student
 
-FEATURES = [
-    "cgpa", "internships_count", "projects_count", "certifications_count",
-    "coding_skill_score", "aptitude_score", "communication_skill_score",
-    "mock_interview_score", "attendance_percentage", "backlogs",
-]
+BASE = Path(__file__).parent
 
 st.set_page_config(page_title="PlaceWise", page_icon="🎓", layout="wide")
 
 
 @st.cache_resource
 def load_model():
-    """Load the trained model once and reuse it for every user."""
-    return joblib.load(MODEL_PATH)
-
-
-@st.cache_data
-def load_csv(name):
-    path = BASE / "reports" / name
-    return pd.read_csv(path) if path.exists() else None
-
-
-def show_figure(name, caption):
-    path = FIG_DIR / name
-    if path.exists():
-        st.image(str(path), caption=caption, width="stretch")
+    """Load the trusted model artifact once and reuse it for every user."""
+    from src.predict import load_model as load_prediction_model
+    return load_prediction_model()
 
 
 def page_home():
     st.title("🎓 PlaceWise")
-    st.subheader("Know your placement readiness early")
-    st.write("PlaceWise predicts whether a student is likely to be **Placed** or "
-             "**Not Placed** from 10 student details. It was trained on a dataset "
-             "of 100,000 students.")
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Students analysed", "100,000")
-    c2.metric("Features used", "10")
-    c3.metric("Placed in data", "54.5%")
-    st.info("Go to **Predict** in the sidebar to try it.")
+    st.subheader("Placement Eligibility Prediction")
+    st.write(
+        "PlaceWise is an educational prototype that estimates whether a "
+        "student may be Placed or Not Placed. Predictions are rough guidance "
+        "signals, not final eligibility or hiring decisions."
+    )
+    if not (BASE / "models" / "best_model.joblib").is_file():
+        st.warning(
+            "Predictions are unavailable because a compatible model artifact "
+            "has not been provisioned. The public repository does not include "
+            "a model."
+        )
 
 
 def page_predict():
     st.header("Predict placement")
-    st.caption("Enter the student details. All values are checked to stay in a valid range.")
-    model = load_model()
+    st.caption(
+        "Enter the student details. Inputs are checked against supported ranges; "
+        "the estimate is not an eligibility or hiring decision."
+    )
 
     left, right = st.columns([2, 1])
     with left:
         a, b = st.columns(2)
         cgpa = a.number_input("CGPA (0 to 10)", 0.0, 10.0, 7.5, 0.1)
-        backlogs = b.number_input("Backlogs", 0, 20, 0)
+        backlogs = b.number_input("Backlogs", 0, 6, 0)
         internships = a.number_input("Internships", 0, 8, 1)
         projects = b.number_input("Projects", 0, 13, 3)
         certs = a.number_input("Certifications", 0, 11, 2)
@@ -71,69 +58,116 @@ def page_predict():
         go = st.button("Predict", type="primary")
     with right:
         st.markdown("**What the fields mean**")
-        st.caption("Backlogs lower the chance. Internships, projects, coding skill "
-                   "and mock interview score raise it the most in this data.")
+        st.caption(
+            "The model uses these ten fields together. Dataset associations are weak "
+            "and do not show that changing a feature causes a placement outcome."
+        )
 
     if go:
-        row = pd.DataFrame([[cgpa, internships, projects, certs, coding, aptitude,
-                             comm, mock, attendance, backlogs]], columns=FEATURES)
-        prob = float(model.predict_proba(row)[0, 1])
+        student = {
+            "cgpa": cgpa, "internships_count": internships,
+            "projects_count": projects, "certifications_count": certs,
+            "coding_skill_score": coding, "aptitude_score": aptitude,
+            "communication_skill_score": comm, "mock_interview_score": mock,
+            "attendance_percentage": attendance, "backlogs": backlogs,
+        }
+        try:
+            artifact = load_model()
+            label, probability = predict_student(student, model=artifact)
+        except FileNotFoundError:
+            st.error(
+                "Prediction is unavailable: a compatible model artifact has "
+                "not been provisioned. Training requires an approved local "
+                "dataset; no model is included in this repository."
+            )
+            return
+        except ValueError as exc:
+            st.error(f"Could not make a prediction: {exc}")
+            return
+
         st.divider()
         st.subheader("Result")
-        if prob >= 0.5:
-            st.success(f"Likely **Placed** (probability {prob:.0%})")
+        if label == "Likely Placed":
+            st.success("Likely **Placed**")
         else:
-            st.warning(f"Likely **Not Placed** (probability {prob:.0%})")
-        st.progress(prob)
-        st.caption("Warning: the model is only about 57% accurate. "
-                   "Use it as a rough guide, not a final decision.")
+            st.warning("Likely **Not Placed**")
+        if probability is not None:
+            st.metric("Calibrated estimate", f"{probability:.1%}")
+            st.progress(probability)
+        else:
+            st.info(
+                "A probability is not shown: this dataset has no independent "
+                "validation cohort to establish reliable calibration."
+            )
+        contributions = explain(student, model=artifact)
+        if contributions is not None:
+            st.markdown("**How these inputs influenced the model score**")
+            feature_labels = {
+                "cgpa": "CGPA",
+                "internships_count": "Internships",
+                "projects_count": "Projects",
+                "certifications_count": "Certifications",
+                "coding_skill_score": "Coding skill",
+                "aptitude_score": "Aptitude",
+                "communication_skill_score": "Communication",
+                "mock_interview_score": "Mock interview",
+                "attendance_percentage": "Attendance",
+                "backlogs": "Backlogs",
+            }
+            st.bar_chart(
+                pd.DataFrame({
+                    "Model contribution": contributions.rename(index=feature_labels)
+                }),
+                horizontal=True,
+            )
+            st.caption(
+                "Positive and negative values show direction in this linear model's "
+                "score, not causal effects or guaranteed ways to change an outcome."
+            )
+        st.caption(
+            "This model has weak predictive performance and is not validated for "
+            "real placement decisions. Treat the result as an uncertain estimate, "
+            "not a guarantee."
+        )
 
 
 def page_insights():
-    st.header("Insights from 100,000 students")
-    c1, c2 = st.columns(2)
-    with c1:
-        show_figure("01_target_distribution.png", "Placed vs Not Placed")
-        show_figure("03_placement_rate_groups.png", "Placement rate is almost the same in every group")
-    with c2:
-        show_figure("04_correlation_with_target.png", "All relationships with placement are weak")
-        show_figure("08_feature_importance.png", "What the model uses")
+    st.header("Dataset information")
+    st.info(
+        "Dataset files are not included. The provenance and reuse rights of "
+        "previously inspected local data have not been independently verified."
+    )
 
 
 def page_model():
     st.header("Model results")
-    metrics = load_csv("final_metrics.csv")
-    if metrics is not None:
-        m = metrics.iloc[0]
-        cols = st.columns(5)
-        for col, name in zip(cols, ["accuracy", "precision", "recall", "f1", "roc_auc"]):
-            col.metric(name.upper(), f"{m[name]:.4f}")
-    st.caption("Baseline accuracy (always predict Placed): 0.5446")
-    comp = load_csv("model_comparison.csv")
-    if comp is not None:
-        st.subheader("Model comparison (cross-validated ROC-AUC)")
-        st.dataframe(comp, hide_index=True)
-    c1, c2 = st.columns(2)
-    with c1:
-        show_figure("06_confusion_matrix.png", "Confusion matrix")
-    with c2:
-        show_figure("07_roc_curve.png", "ROC curve")
+    st.info(
+        "Historical evaluation outputs are not included in the public "
+        "repository and are not independently reproducible here."
+    )
 
 
 def page_about():
     st.header("About this project")
     st.markdown("""
-**Dataset:** student_placement_prediction_dataset_2026.csv (GitHub), 100,000 rows, 26 columns.
+**Dataset:** student_placement_prediction_dataset_2026.csv, 100,000 rows and 26 columns.
+This is a historical local dataset size; its source, licence, identity, and
+collection process have not been independently verified.
 
 **Data decisions**
 - `student_id` removed: only an identifier.
 - `salary_package_lpa` removed: it is 0 for every Not Placed student, so it leaks the answer.
-- Gender, branch and college tier not used, to avoid an unfair prediction.
+- Gender, branch and college tier are excluded to reduce unfair prediction
+  risks; this does not establish that the model is fair.
 
-**Method:** 80:20 stratified split, Logistic Regression and Random Forest compared with ROC-AUC.
+**Method:** exact duplicates are removed; invalid values are reported rather than silently
+clipped. Missing feature values are imputed inside a training-fitted pipeline. A fixed
+stratified 80:20 holdout is reserved for final evaluation; candidate models are compared
+with five-fold stratified cross-validation on the training portion.
 
-**Limitations:** accuracy is 56.7% against a 54.5% baseline. The columns in this dataset
-explain placement only weakly, and the data source is unknown.
+**Limitations:** cross-validated ROC-AUC is close to random ranking, and test accuracy
+is only modestly above the majority baseline. The original source and collection process
+are unverified; results may not generalize to a real institution or placement cycle.
 """)
 
 

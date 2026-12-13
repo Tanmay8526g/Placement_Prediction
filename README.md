@@ -1,32 +1,45 @@
 # Placement Eligibility Prediction
 
-PlaceWise is a Streamlit application that estimates whether a student is likely to be
-Placed or Not Placed using Python and scikit-learn. Predictions are intended as a rough
-guidance signal, not as a final eligibility or hiring decision.
+PlaceWise is a Streamlit application that estimates whether a student is likely
+to be **Placed** or **Not Placed** using Python and scikit-learn. Predictions
+are rough guidance signals for an educational prototype, not final eligibility
+or hiring decisions and not guarantees of placement.
 
 ## Run the Streamlit app
 
-From the repository root, install the project dependencies and start Streamlit:
+Use Python 3.12 or later. From the project root, install the Streamlit
+application dependencies:
 
 ```powershell
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Open the local URL printed by Streamlit (usually `http://localhost:8501`).
+Open the local URL printed by Streamlit, usually
+`http://localhost:8501`.
 
-The app loads the saved model from `models/best_model.joblib`. If the model is missing,
-train it using the steps below before launching the app.
+The interface can start without a model. **Predictions are unavailable from a
+fresh clone** because `models/best_model.joblib` is excluded from the public
+repository. Prediction requires a separately provisioned, compatible model
+artifact. Do not load an artifact from an untrusted source.
 
 ## Dataset and model workflow
 
-- Source CSV: `student_placement_prediction_dataset_2026.csv`
-- Dataset size: 100,000 students and 26 columns
-- Place the source file in `data/raw/` before running the cleaning pipeline. The raw CSV
-  is not included in the repository.
-- Cleaned output: `data/processed/cleaned_placement_data.csv`
+The historical source filename used by the project is
+`student_placement_prediction_dataset_2026.csv`. The local copy previously
+inspected had 100,000 records and 26 columns, but its identity, source,
+collection process, licence, and redistribution rights have not been
+independently verified. The dataset is not included in this repository. Do not
+describe it as verified authentic student data or assume a similarly named
+download is the same dataset.
 
-Run the end-to-end data and model workflow:
+For local analysis only, a dataset must be supplied at:
+
+```text
+data/raw/student_placement_prediction_dataset_2026.csv
+```
+
+The project commands are:
 
 ```powershell
 python src/cleaning.py
@@ -35,46 +48,100 @@ python -m src.evaluate
 python -m streamlit run app.py
 ```
 
-The training pipeline uses a stratified 80:20 train/test split. Evaluation outputs and
-figures are saved under `reports/`.
+Cleaning writes
+`data/processed/cleaned_placement_data.csv`. Training and evaluation require
+the appropriate local data; evaluation also requires the compatible model
+artifact produced by training. These commands do not make a fresh clone
+reproduce the historical results. The source and rights must be established
+before training or redistribution. A separately supplied set of split CSVs
+has contradictory labels and feature overlap; its integrity checks reject it
+for training. See [data/README.md](data/README.md).
+
+The saved model is not included in the public repository. Historical evaluation
+files and model-derived figures are also excluded. No replacement model or
+current evaluation is claimed.
 
 ## Project structure
 
-- `app.py` — Streamlit application (Home, Predict, Insights, Model, About)
-- `src/` — cleaning, feature preparation, training, prediction, and evaluation code
-- `data/raw/` — original dataset (not tracked)
-- `data/processed/` — cleaned dataset
-- `models/` — saved model artifact
-- `notebooks/` — data quality, EDA, and modelling notebooks
-- `reports/` — metrics, figures, documentation, and project reports
-- `frontend/` and `backend/` — additional web/API prototype components; Streamlit is the
-  primary supported application in this repository
+```text
+app.py                    Streamlit application
+src/
+  cleaning.py             CSV validation and local cleaning workflow
+  features.py             Feature selection and preprocessing pipeline
+  train.py                Model comparison and local artifact creation
+  evaluate.py             Holdout evaluation and local outputs
+  predict.py              Shared input validation and model inference
+  placement_splits.py     Validation for the separate supplied split files
+  app.py                  Small command-line prediction example
+backend/                  Optional FastAPI prototype
+frontend/                 Optional static HTML/CSS/JavaScript prototype
+data/README.md            Dataset provenance and local workflow notes
+models/README.md          Model artifact policy
+notebooks/
+  01_data_quality.ipynb   Requires the local raw CSV
+  02_eda.ipynb            Requires the local processed CSV
+reports/                  Data and problem-definition documentation
+tests/                    Preprocessing, prediction, split, and API tests
+requirements.txt          Streamlit application dependencies
+requirements-web.txt      Optional API and API-test dependencies
+```
+
+Notebooks 01 and 02 are exploratory materials for local data only; their input
+CSV files are not included. Notebook 03 is excluded because it only displays
+historical report outputs that are not part of the public release. The local
+notebook file is preserved on disk.
 
 ## Test-set results
 
-Results on 20,000 held-out students:
+The following are historical results from the previous project run on the
+local 100,000-record copy of unverified provenance. They have not been
+independently reproduced from the public repository, which excludes the
+dataset, model, and metric files.
 
-| Metric | Value |
+| Metric | Historical value |
 |---|---:|
-| Accuracy | 0.5667 |
-| Precision | 0.5753 |
-| Recall | 0.7803 |
-| F1 | 0.6623 |
+| Accuracy | 0.5669 |
+| Precision (Placed) | 0.5754 |
+| Recall (Placed) | 0.7814 |
+| F1-score (Placed) | 0.6627 |
 | ROC-AUC | 0.5819 |
 | Majority-class baseline accuracy | 0.5446 |
 
-The model is only 2.21 percentage points more accurate than the baseline. Its predictive
-signal is weak, so results should be interpreted cautiously.
+These values match the locally retained prior `reports/final_metrics.csv`.
+Some earlier screenshot values (accuracy 0.5667, precision 0.5753, recall
+0.7803, and F1-score 0.6623) differ from that saved evaluation record. The
+saved report is used here as the supported historical record; neither set of
+values should be treated as a newly reproduced result.
+
+Historical accuracy is 2.23 percentage points above the majority-class
+baseline. ROC-AUC is close to random ranking, so the recorded predictive
+signal is weak. These results do not establish performance on another dataset,
+institution, or placement cycle.
 
 ## Data and responsible-use notes
 
-- `salary_package_lpa` is excluded because it is zero for every Not Placed student and would
-  leak the outcome.
-- Gender, branch, and college tier are excluded from model inputs to reduce unfair
-  prediction risks.
-- The source and collection process of the dataset are not independently verified.
-- Use predictions only to guide supportive preparation and human review.
+- `salary_package_lpa` is excluded from the model inputs because in the
+  inspected local copy it reveals placement outcome information.
+- Gender, branch, and college tier are excluded from model inputs to reduce
+  unfair prediction risks. Their exclusion does **not** eliminate bias or
+  establish fairness.
+- The local dataset's source, identity, and collection process have not been
+  independently verified; its reuse and redistribution rights are unknown.
+- Dataset files, model artifacts, local databases, secrets, and row-level
+  conflict reports are excluded from Git.
+- Predictions, when a compatible model is provisioned, should only support
+  preparation and human review. They must not be used to screen, rank, or deny
+  a person opportunities.
+
+PlaceWise is an educational prototype, not a validated real-world placement
+assessment system. It cannot guarantee employment or placement.
 
 ## Live Streamlit app
 
-https://placementprediction-zgwcvxnwexjoxfyxmxqmxl.streamlit.app/
+The project README in Git history contains the following existing deployment
+URL:
+
+[Open PlaceWise on Streamlit](https://placementprediction-zgwcvxnwexjoxfyxmxqmxl.streamlit.app/)
+
+The deployment may not reflect this repository snapshot. Its availability
+does not validate the dataset, model, or predictions.

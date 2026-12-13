@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -77,9 +78,22 @@ def create_prediction(data: PredictionInput, db: Session = Depends(get_db)):
         raise HTTPException(503, "Model artifact is not available") from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+    if result.probability is None:
+        return PredictionResponse(
+            id=None, probability=None, label=result.label,
+            model_version=result.model_version,
+            created_at=datetime.now(timezone.utc), input_snapshot=values,
+            factors=result.factors or [],
+            probability_supported=False, saved=False,
+        )
     prediction = Prediction(probability=result.probability, label=result.label, model_version=result.model_version, input_snapshot=values)
     db.add(prediction); db.commit(); db.refresh(prediction)
-    return prediction
+    return PredictionResponse(
+        id=prediction.id, probability=prediction.probability,
+        label=prediction.label, model_version=prediction.model_version,
+        created_at=prediction.created_at, input_snapshot=prediction.input_snapshot,
+        factors=result.factors or [], probability_supported=True, saved=True,
+    )
 
 @app.post("/api/me/predict", response_model=PredictionResponse)
 def create_saved_prediction(data: PredictionInput, db: Session = Depends(get_db), user: User = Depends(current_user)):
@@ -94,10 +108,25 @@ def create_saved_prediction(data: PredictionInput, db: Session = Depends(get_db)
     if profile:
         for key, value in values.items(): setattr(profile, key, value)
     else:
-        db.add(StudentProfile(user_id=user.id, **values))
+        profile = StudentProfile(user_id=user.id, **values)
+        db.add(profile)
+    if result.probability is None:
+        db.commit()
+        return PredictionResponse(
+            id=None, probability=None, label=result.label,
+            model_version=result.model_version,
+            created_at=datetime.now(timezone.utc), input_snapshot=values,
+            factors=result.factors or [],
+            probability_supported=False, saved=False,
+        )
     prediction = Prediction(user_id=user.id, probability=result.probability, label=result.label, model_version=result.model_version, input_snapshot=values)
     db.add(prediction); db.commit(); db.refresh(prediction)
-    return prediction
+    return PredictionResponse(
+        id=prediction.id, probability=prediction.probability,
+        label=prediction.label, model_version=prediction.model_version,
+        created_at=prediction.created_at, input_snapshot=prediction.input_snapshot,
+        factors=result.factors or [], probability_supported=True, saved=True,
+    )
 
 @app.get("/api/me/profile", response_model=ProfileResponse | None)
 def get_profile(db: Session = Depends(get_db), user: User = Depends(current_user)):

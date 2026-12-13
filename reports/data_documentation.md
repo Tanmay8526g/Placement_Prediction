@@ -1,31 +1,78 @@
-# Data Documentation
+# PlaceWise Data Documentation
 
-**Project:** Placement Eligibility Predictor
+## Dataset and provenance
 
----
+The expected file is `student_placement_prediction_dataset_2026.csv`, with
+100,000 rows and 26 columns. The local copy used for the current evaluation
+contains student attributes and scores, the `placement_status` target, and
+`salary_package_lpa`. An earlier notebook described it as downloaded from
+GitHub, but no source URL or provenance record substantiates that description.
 
-**What is Data Documentation?** While building an AI model we take many decisions. We must write these decisions down so that other people can understand our work. For this project, the answers are given below.
+A web search identified the Kaggle listing [Student Placement Prediction
+Dataset 2026](https://www.kaggle.com/datasets/sehaj1104/student-placement-prediction-dataset-2026),
+by `sehaj1104`, which describes synthetic data and reports a CC0 Public Domain
+licence. This identifies a plausible source but does not establish that the
+local copy came from that listing. The inspected local CSV is 16,588,102 bytes;
+public GitHub copies found under the same filename are 21,451,634 bytes. The
+file's exact provenance, identity, authorship, and applicable licence therefore
+remain unverified. Do not redistribute it until confirmed.
 
-### Q1. Where did the data come from?
+The CSV is not tracked. Obtain a lawful copy from the dataset provider and
+place it in `data/raw/`. Do not substitute fabricated or personally identifying
+data. The local raw and processed copies inspected for this run each contain
+100,000 rows and 26 columns, zero missing cells, zero exact duplicate rows,
+and unique `student_id` values. No reuse licence for the project code is
+asserted; the repository does not include a `LICENSE` file.
 
-**Ans:** We downloaded a ready-made dataset from GitHub. The file is `student_placement_prediction_dataset_2026.csv` (about 20.5 MB). It has records of 100,000 students and 26 columns, such as CGPA, projects, internships, skill scores, attendance and placement status. We loaded it in Python with `pd.read_csv()`, and it can also be opened in Excel.
+## Target and class distribution
 
-### Q2. Why did we select these features?
+`placement_status` is a binary classification target:
 
-**Ans:** We selected CGPA, internships, projects, certifications, coding skill, aptitude, communication skill, mock interview score, attendance and backlogs. These are the things companies usually check while selecting students. The target column is `placement_status` (Placed / Not Placed).
+| Class | Rows | Share |
+|---|---:|---:|
+| Placed | 54,459 | 54.459% |
+| Not Placed | 45,541 | 45.541% |
 
-### Q3. Why did we remove certain data?
+The resulting majority-class accuracy baseline is 54.46%.
 
-**Ans:** We removed `student_id` because it is only a number and does not help in prediction. We also removed `salary_package_lpa`, because it is 0 for every Not Placed student, so it gives away the answer (data leakage). We did not use gender, branch and college tier, to avoid an unfair prediction. We checked for duplicate rows and found none.
+## Feature selection and leakage controls
 
-### Q4. How did we handle missing values?
+The model uses: `cgpa`, `internships_count`, `projects_count`,
+`certifications_count`, `coding_skill_score`, `aptitude_score`,
+`communication_skill_score`, `mock_interview_score`,
+`attendance_percentage`, and `backlogs`.
 
-**Ans:** We checked with `isnull().sum()` and found 0 missing values in all 26 columns, so nothing had to be filled. If any value was missing, we would have used `fillna()` with the column mean, as we practised in class.
+- `student_id` is an identifier, not a predictive input.
+- `salary_package_lpa` is excluded because every `Not Placed` record has salary
+  zero and every `Placed` record has a positive salary. This is a direct
+  outcome proxy.
+- Gender, branch, and college tier are excluded from model inputs; their
+  exclusion is a responsible-use choice and does not prove that the model is
+  fair.
+- Categorical fields are not inputs, so categorical encoding is unnecessary.
 
-### Q5. Why did we select an 80:20 split?
+## Cleaning and preprocessing
 
-**Ans:** We used 80% of the data (80,000 students) to train the model and kept 20% (20,000 students) to test it. Training needs more data, but some data must stay unseen to check the model honestly. We used `random_state=42`, so the split stays the same every time we run the code, and `stratify`, so that Placed and Not Placed students (about 54:46) are in the same proportion in both sets.
+The cleaning script removes exact duplicate records and validates required
+columns, numeric feature types, target labels, and defensible score/CGPA bounds.
+It does not clip invalid values. Invalid source records stop the pipeline and
+must be checked against the source rather than guessed or silently altered.
 
-### Q6. What are the limitations of the model?
+Missing feature values are counted and preserved by cleaning, then median
+imputation and standard scaling are fitted inside each training fold. This
+prevents imputation/scaling statistics from using the held-out test data.
+Rows without a target label cannot be used for supervised training and are
+excluded with a logged warning.
 
-**Ans:** The accuracy is low, around 57%, which is only a little better than always guessing "Placed" (54%). This means the columns in this dataset are not strongly related to the result. We also do not know exactly how the dataset was collected, so it may not match real college data. The prediction is only a guide, not a final decision.
+The current source copy has no missing values, so imputation is available for
+future incomplete data but does not change this run's records. All selected
+inputs are numeric.
+
+## Signal and limitations
+
+The strongest observed numeric correlation with the target is backlogs
+(`r = -0.0824`); internships (`r = 0.0635`) and projects (`r = 0.0610`) are also
+small. These are associations, not causal evidence. Cross-validated and
+held-out ROC-AUC are approximately 0.582, only modestly above random ranking.
+Because provenance and collection design are unknown, the model's real-world
+validity cannot be established from this dataset.

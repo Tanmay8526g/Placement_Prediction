@@ -1,34 +1,61 @@
-"""Cleaning functions for the Placement Eligibility project."""
+"""Validate the source CSV without silently changing student records."""
 
 import logging
-import os
+from pathlib import Path
 
 import pandas as pd
+from pandas.api.types import is_numeric_dtype
+
+from src.features import FEATURES, TARGET
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-RAW_PATH = "data/raw/student_placement_prediction_dataset_2026.csv"
-PROCESSED_PATH = "data/processed/cleaned_placement_data.csv"
+ROOT_DIR = Path(__file__).resolve().parent.parent
+RAW_PATH = ROOT_DIR / "data" / "raw" / "student_placement_prediction_dataset_2026.csv"
+PROCESSED_PATH = ROOT_DIR / "data" / "processed" / "cleaned_placement_data.csv"
 
-# Columns that must stay between 0 and 100
-PERCENT_COLS = [
-    "coding_skill_score", "aptitude_score", "communication_skill_score",
-    "logical_reasoning_score", "mock_interview_score",
-    "attendance_percentage", "extracurricular_score", "leadership_score",
-]
+NUMERIC_BOUNDS = {
+    "student_id": (0, None),
+    "age": (0, 120),
+    "cgpa": (0, 10),
+    "internships_count": (0, None),
+    "projects_count": (0, None),
+    "certifications_count": (0, None),
+    "coding_skill_score": (0, 100),
+    "aptitude_score": (0, 100),
+    "communication_skill_score": (0, 100),
+    "logical_reasoning_score": (0, 100),
+    "hackathons_participated": (0, None),
+    "github_repos": (0, None),
+    "linkedin_connections": (0, None),
+    "mock_interview_score": (0, 100),
+    "attendance_percentage": (0, 100),
+    "backlogs": (0, None),
+    "extracurricular_score": (0, 100),
+    "leadership_score": (0, 100),
+    "sleep_hours": (0, 24),
+    "study_hours_per_day": (0, 24),
+    "salary_package_lpa": (0, None),
+}
+INTEGER_COLUMNS = {
+    "student_id", "age", "internships_count", "projects_count",
+    "certifications_count", "hackathons_participated", "github_repos", "backlogs",
+}
+CATEGORICAL_VALUES = {
+    "gender": {"Female", "Male"},
+    "branch": {"CSE", "Civil", "ECE", "EEE", "IT", "Mechanical"},
+    "college_tier": {"Tier 1", "Tier 2", "Tier 3"},
+    "volunteer_experience": {"Yes", "No"},
+}
 
 
 def load_data(path):
     """Read the CSV file and return it as a DataFrame."""
-    try:
-        df = pd.read_csv(path)
-        logger.info("Loaded data with shape %s", df.shape)
-        return df
-    except FileNotFoundError:
-        logger.error("File not found: %s", path)
-        raise
+    df = pd.read_csv(path)
+    logger.info("Loaded data with shape %s", df.shape)
+    return df
 
 
 def remove_duplicates(df):
@@ -39,55 +66,83 @@ def remove_duplicates(df):
     return df
 
 
-def handle_missing(df):
-    """Fill missing values: median for number columns, mode for text columns."""
-    total_missing = 0
-    for col in df.columns:
-        n_missing = df[col].isnull().sum()
-        if n_missing == 0:
+def validate_data(df):
+    """Check required columns, numeric feature types, labels and known value bounds."""
+    required = set(FEATURES + [TARGET])
+    missing_columns = sorted(required.difference(df.columns))
+    if missing_columns:
+        raise ValueError(f"Dataset is missing required columns: {missing_columns}")
+
+    for column in FEATURES:
+        if not is_numeric_dtype(df[column]):
+            raise TypeError(f"Feature '{column}' must be numeric, got {df[column].dtype}")
+
+    target_values = set(df[TARGET].dropna().unique())
+    allowed_targets = {"Placed", "Not Placed"}
+    unexpected_targets = target_values.difference(allowed_targets)
+    if unexpected_targets:
+        raise ValueError(f"Unexpected '{TARGET}' labels: {sorted(unexpected_targets)}")
+
+    if "student_id" in df and df["student_id"].duplicated().any():
+        duplicates = int(df["student_id"].duplicated(keep=False).sum())
+        raise ValueError(
+            f"Found {duplicates} row(s) with non-unique student_id values. "
+            "Resolve duplicate identifiers against the source; records are not removed."
+        )
+
+    for column, (low, high) in NUMERIC_BOUNDS.items():
+        if column not in df:
             continue
-        total_missing += n_missing
-        if pd.api.types.is_numeric_dtype(df[col]):
-            df[col] = df[col].fillna(df[col].median())
-        else:
-            df[col] = df[col].fillna(df[col].mode()[0])
-        logger.info("Filled %d missing values in '%s'", n_missing, col)
-    if total_missing == 0:
+        if not is_numeric_dtype(df[column]):
+            raise TypeError(f"Column '{column}' must be numeric, got {df[column].dtype}")
+        invalid = pd.Series(False, index=df.index)
+        if low is not None:
+            invalid |= df[column].notna() & (df[column] < low)
+        if high is not None:
+            invalid |= df[column].notna() & (df[column] > high)
+        if column in INTEGER_COLUMNS:
+            invalid |= df[column].notna() & (df[column] % 1 != 0)
+        if invalid.any():
+            raise ValueError(
+                f"Column '{column}' has {int(invalid.sum())} value(s) outside "
+                f"the valid range [{low}, {high}] or with invalid precision. "
+                "Correct the source data; "
+                "values are not clipped or discarded."
+            )
+
+    for column, allowed in CATEGORICAL_VALUES.items():
+        if column in df:
+            unexpected = set(df[column].dropna().unique()).difference(allowed)
+            if unexpected:
+                raise ValueError(
+                    f"Column '{column}' contains unexpected categories: "
+                    f"{sorted(unexpected)}"
+                )
+
+    missing = df.isna().sum()
+    nonzero_missing = missing[missing > 0]
+    if nonzero_missing.empty:
         logger.info("No missing values found")
-    return df
-
-
-def fix_invalid_values(df):
-    """Clip scores/percentages to 0-100 and CGPA to 0-10."""
-    for col in PERCENT_COLS:
-        if col in df.columns:
-            bad = ((df[col] < 0) | (df[col] > 100)).sum()
-            if bad > 0:
-                logger.warning("Fixed %d out-of-range values in '%s'", bad, col)
-            df[col] = df[col].clip(0, 100)
-    if "cgpa" in df.columns:
-        bad = ((df["cgpa"] < 0) | (df["cgpa"] > 10)).sum()
-        if bad > 0:
-            logger.warning("Fixed %d out-of-range values in 'cgpa'", bad)
-        df["cgpa"] = df["cgpa"].clip(0, 10)
-    logger.info("Invalid value check done")
+    else:
+        logger.info(
+            "Missing values preserved for training-time imputation: %s",
+            nonzero_missing.to_dict(),
+        )
     return df
 
 
 def clean_data(df):
-    """Run all cleaning steps in order."""
-    df = remove_duplicates(df)
-    df = handle_missing(df)
-    df = fix_invalid_values(df)
-    return df
+    """Remove exact duplicate records, then validate without altering values."""
+    return validate_data(remove_duplicates(df))
+
+
+def main():
+    raw = load_data(RAW_PATH)
+    cleaned = clean_data(raw)
+    PROCESSED_PATH.parent.mkdir(parents=True, exist_ok=True)
+    cleaned.to_csv(PROCESSED_PATH, index=False)
+    logger.info("Saved validated data to %s with shape %s", PROCESSED_PATH, cleaned.shape)
 
 
 if __name__ == "__main__":
-    try:
-        raw = load_data(RAW_PATH)
-        cleaned = clean_data(raw)
-        os.makedirs("data/processed", exist_ok=True)
-        cleaned.to_csv(PROCESSED_PATH, index=False)
-        logger.info("Saved cleaned data to %s with shape %s", PROCESSED_PATH, cleaned.shape)
-    except Exception as e:
-        logger.error("Cleaning failed: %s", e)
+    main()

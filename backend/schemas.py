@@ -35,12 +35,17 @@ class PredictionInput(BaseModel):
     backlogs: int = Field(ge=0, le=6)
 
 class PredictionResponse(BaseModel):
-    id: int
-    probability: float
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | None
+    probability: float | None
     label: str
     model_version: str
     created_at: datetime
     input_snapshot: dict
+    factors: list[dict[str, str | float]] = Field(default_factory=list)
+    probability_supported: bool = True
+    saved: bool = True
 
 class ProfileResponse(PredictionInput):
     model_config = ConfigDict(from_attributes=True)

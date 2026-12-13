@@ -1,16 +1,20 @@
-"""Feature selection and encoding for the Placement Eligibility project."""
+"""Feature selection and training-fitted preprocessing for PlaceWise."""
 
 import logging
+from pathlib import Path
 
 import pandas as pd
-from sklearn.preprocessing import LabelEncoder
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
 logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-CLEANED_PATH = "data/processed/cleaned_placement_data.csv"
+CLEANED_PATH = Path(__file__).resolve().parent.parent / "data" / "processed" / "cleaned_placement_data.csv"
 TARGET = "placement_status"
+TARGET_MAPPING = {"Not Placed": 0, "Placed": 1}
 
 # The 10 features we selected (these are the things companies usually check)
 FEATURES = [
@@ -55,29 +59,38 @@ def select_features(df, use_engineered=False):
 
 
 def encode_target(y):
-    """Convert Placed / Not Placed into 1 / 0 using LabelEncoder."""
-    encoder = LabelEncoder()
-    y_encoded = encoder.fit_transform(y)
-    mapping = dict(zip(encoder.classes_, encoder.transform(encoder.classes_)))
-    logger.info("Target encoding: %s", mapping)
-    return y_encoded, encoder
+    """Map the known target labels explicitly: Not Placed=0, Placed=1."""
+    unexpected = set(y.dropna().unique()).difference(TARGET_MAPPING)
+    if unexpected:
+        raise ValueError(f"Unexpected placement labels: {sorted(unexpected)}")
+    return y.map(TARGET_MAPPING).astype("int8")
+
+
+def make_preprocessor():
+    """Build numeric preprocessing to be fitted only inside each training fold."""
+    return Pipeline([
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler()),
+    ])
 
 
 def prepare_data(path=CLEANED_PATH, use_engineered=False):
-    """Load the cleaned CSV and return X, y (encoded) and the encoder."""
-    try:
-        df = pd.read_csv(path)
-    except FileNotFoundError:
-        logger.error("File not found: %s. Run src/cleaning.py first.", path)
-        raise
+    """Load validated data, exclude unlabelled rows, and return features and labels."""
+    df = pd.read_csv(path)
+    missing_targets = int(df[TARGET].isna().sum())
+    if missing_targets:
+        logger.warning("Excluding %d row(s) without a placement target", missing_targets)
+        df = df.loc[df[TARGET].notna()].copy()
     X, y_text = select_features(df, use_engineered)
-    y, encoder = encode_target(y_text)
-    return X, y, encoder
+    if X.empty:
+        raise ValueError("No labelled rows are available for model training")
+    y = encode_target(y_text)
+    return X, y
 
 
 if __name__ == "__main__":
     for col, reason in EXCLUDED.items():
         logger.info("Excluded '%s': %s", col, reason)
-    X, y, enc = prepare_data()
+    X, y = prepare_data()
     logger.info("X shape: %s, y shape: %s", X.shape, y.shape)
     logger.info("Class counts: %s", pd.Series(y).value_counts().to_dict())

@@ -8,7 +8,7 @@ with supporting routes for `Insights`, `Model`, and `About` plus responsive mobi
 
 ## Run
 
-Open [index.html](./index.html) directly in a browser, or serve this folder with any static web server. The prediction form currently uses a local mock calculation so the UI can be reviewed before the backend/API is ready.
+Open [index.html](./index.html) directly in a browser, or serve this folder with any static web server. This is a UI prototype, not an offline predictor. Prediction requires the configured FastAPI service; without it, the page displays placeholders and reports that the API is unavailable. The displayed evaluation figures link to the project's generated reports and describe only the local dataset of unverified provenance.
 
 ## Backend integration point
 
@@ -19,20 +19,28 @@ slash). Do not use `localhost` for a public deployment: it refers to each visito
 computer.
 
 Configure the backend's `FRONTEND_ORIGINS` to include the exact origin serving this
-prototype, and deploy the API with the model artifact and a persistent database. For local
-development, leave `PLACEWISE_API` empty and start FastAPI at `http://localhost:8000`.
+prototype. Provision a trusted model artifact and persistent database through the
+deployment's approved process; the repository intentionally excludes the model
+artifact and dataset. For local development, leave `PLACEWISE_API` empty and start
+FastAPI at `http://localhost:8000`.
 
 The sign-in page currently supports login only. New-account registration is available in
 the API but does not yet have a frontend form. Google login is disabled until OAuth is
 configured.
 
-The response contract for predictions is:
+Prediction responses are expected to follow this contract:
 
 ```json
 {
-  "probability": 0.62,
+  "id": null,
+  "probability": null,
   "label": "Placed",
-  "factors": [],
-  "model_version": "..."
+  "model_version": "best_model.joblib",
+  "probability_supported": false,
+  "saved": false
 }
 ```
+
+Until independent calibration evidence is available, the API returns
+`probability: null`, `probability_supported: false`, and does not create a
+prediction-history record. The UI then displays the label only.

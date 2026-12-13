@@ -4,6 +4,50 @@ const PLACEWISE_API = (window.PLACEWISE_API || (isLocalDevelopment ? 'http://loc
 const oldForm = document.querySelector('#form');
 const apiForm = oldForm.cloneNode(true);
 oldForm.replaceWith(apiForm);
+const featureLabels = {
+  cgpa: 'CGPA',
+  internships_count: 'Internships',
+  projects_count: 'Projects',
+  certifications_count: 'Certifications',
+  coding_skill_score: 'Coding skill',
+  aptitude_score: 'Aptitude',
+  communication_skill_score: 'Communication skill',
+  mock_interview_score: 'Mock interview',
+  attendance_percentage: 'Attendance',
+  backlogs: 'Backlogs',
+};
+
+function renderFactors(factors) {
+  const container = document.querySelector('.factors');
+  container.replaceChildren();
+  const validFactors = (factors || [])
+    .filter((factor) => Number.isFinite(Number(factor.contribution)))
+    .sort((left, right) => (
+      Math.abs(Number(right.contribution)) - Math.abs(Number(left.contribution))
+    ))
+    .slice(0, 5);
+  const maximum = Math.max(
+    0.001,
+    ...validFactors.map((factor) => Math.abs(Number(factor.contribution))),
+  );
+  for (const factor of validFactors) {
+    const contribution = Number(factor.contribution);
+    const row = document.createElement('span');
+    row.append(document.createTextNode(featureLabels[factor.feature] || factor.feature));
+    const value = document.createElement('b');
+    value.textContent = `${contribution >= 0 ? '+' : ''}${contribution.toFixed(3)}`;
+    if (contribution < 0) value.classList.add('red');
+    const bar = document.createElement('i');
+    bar.style.setProperty('--w', `${Math.max(3, Math.abs(contribution) / maximum * 100)}%`);
+    if (contribution < 0) bar.classList.add('negative');
+    row.append(value, bar);
+    container.append(row);
+  }
+  if (!validFactors.length) {
+    container.textContent = 'Per-input explanation is not available for this model.';
+  }
+}
+
 apiForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = apiForm.querySelector('button[type="submit"]');
@@ -25,10 +69,26 @@ apiForm.addEventListener('submit', async (event) => {
       throw new Error(body.detail || `Prediction API returned HTTP ${response.status}`);
     }
     const result = await response.json();
-    const probability = Math.round(Number(result.probability) * 100);
-    document.querySelector('#donut').style.setProperty('--v', probability);
-    document.querySelector('#prob').innerHTML = `${probability}%<em>PROBABILITY</em>`;
-    document.querySelector('#result-copy').textContent = `This profile has a ${probability}% estimated chance of placement.`;
+    renderFactors(result.factors);
+    const probabilityAvailable = result.probability_supported
+      && Number.isFinite(Number(result.probability));
+    const label = result.label === 'Placed' ? 'Likely Placed' : 'Likely Not Placed';
+    const badge = document.querySelector('.result-top .success');
+    badge.textContent = label;
+    badge.classList.toggle('success', result.label === 'Placed');
+    badge.classList.toggle('status-warning', result.label !== 'Placed');
+    if (probabilityAvailable) {
+      const probability = Math.round(Number(result.probability) * 100);
+      document.querySelector('#donut').style.setProperty('--v', probability);
+      document.querySelector('#prob').innerHTML = `${probability}%<em>PROBABILITY</em>`;
+      document.querySelector('#result-copy').textContent =
+        `This profile has a ${probability}% calibrated estimated chance of placement.`;
+    } else {
+      document.querySelector('#donut').style.setProperty('--v', 0);
+      document.querySelector('#prob').innerHTML = '—<em>NOT SHOWN</em>';
+      document.querySelector('#result-copy').textContent =
+        `${label}. A probability is hidden because calibration was not supported.`;
+    }
     button.disabled = false; button.textContent = 'Predict →';
     location.hash = '#result';
   } catch (error) {

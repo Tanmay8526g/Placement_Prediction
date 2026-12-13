@@ -5,7 +5,12 @@ from pathlib import Path
 import joblib
 import numpy as np
 from src.features import FEATURES
-from src.predict import load_model, predict_student, validate_input
+from src.predict import (
+    load_model,
+    predict_model_score,
+    predict_student,
+    validate_input,
+)
 
 
 class FixedEstimator:
@@ -53,6 +58,15 @@ class PredictionTests(unittest.TestCase):
 
         self.assertEqual(predict_student(valid_student(), artifact),
                          ("Likely Placed", 0.8))
+
+    def test_model_score_is_available_without_claiming_probability_support(self):
+        artifact = {
+            "model": FixedEstimator(),
+            "features": FEATURES,
+            "probability_supported": False,
+        }
+
+        self.assertEqual(predict_model_score(valid_student(), artifact), 0.8)
 
     def test_validation_rejects_nonfinite_and_noninteger_values(self):
         for field, value in (("cgpa", float("nan")),

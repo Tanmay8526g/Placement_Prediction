@@ -73,6 +73,17 @@ def predict_student(student, model=None):
     return label, prob
 
 
+def predict_model_score(student, model=None):
+    """Return the model's Placed-class score without claiming it is calibrated."""
+    validate_input(student)
+    artifact = load_model() if model is None else model
+    estimator = artifact["model"]
+    if not hasattr(estimator, "predict_proba"):
+        return None
+    row = pd.DataFrame([[student[f] for f in FEATURES]], columns=FEATURES)
+    return float(estimator.predict_proba(row)[0, 1])
+
+
 def explain(student, model=None):
     """Return signed scaled-feature contributions for a linear classifier."""
     validate_input(student)
